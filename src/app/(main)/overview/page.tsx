@@ -17,7 +17,7 @@ const generateSparklineData = (days: number = 30): { date: string; value: number
   for (let i = days - 1; i >= 0; i--) {
     const date = new Date(today)
     date.setDate(date.getDate() - i)
-    const dateStr = date.toLocaleDateString("zh-CN", { month: "short", day: "numeric" })
+    const dateStr = date.toLocaleDateString("en-US", { month: "short", day: "numeric" })
     const baseValue = 50 + Math.random() * 50
     const trend = i < days / 2 ? -0.3 : 0.5
     const value = Math.round(baseValue + i * trend + (Math.random() - 0.5) * 10)
@@ -30,13 +30,13 @@ const generateSparklineData = (days: number = 30): { date: string; value: number
 }
 
 const newUsersData = {
-  title: "本月新用户数",
+  title: "New users this month",
   value: 1234,
   change: 0.152,
   sparklineData: generateSparklineData(30),
-  valueDescription: "本月新注册用户",
-  ctaDescription: "查看用户增长趋势分析。",
-  ctaText: "用户分析",
+  valueDescription: "new users this month",
+  ctaDescription: "View user growth trend analysis.",
+  ctaText: "User analytics",
   ctaLink: "#",
 }
 
