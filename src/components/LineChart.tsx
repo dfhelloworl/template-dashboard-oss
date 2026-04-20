@@ -76,7 +76,7 @@ const LegendItem = ({
           // text color
           "text-gray-700 dark:text-gray-300",
           hasOnValueChange &&
-            "group-hover:text-gray-900 dark:group-hover:text-gray-50",
+          "group-hover:text-gray-900 dark:group-hover:text-gray-50",
           activeLegend && activeLegend !== name ? "opacity-40" : "opacity-100",
         )}
       >
@@ -328,14 +328,22 @@ const ChartLegend = (
     setLegendHeight(calculateHeight(legendRef.current?.clientHeight))
   })
 
+  if (!payload || !Array.isArray(payload)) {
+    return null
+  }
+
   const filteredPayload = payload.filter((item: any) => item.type !== "none")
+
+  if (filteredPayload.length === 0) {
+    return null
+  }
 
   return (
     <div ref={legendRef} className="flex items-center justify-end">
       <Legend
         categories={filteredPayload.map((entry: any) => entry.value)}
         colors={filteredPayload.map((entry: any) =>
-          categoryColors.get(entry.value),
+          categoryColors.get(entry.value) ?? AvailableChartColors[0],
         )}
         onClickLegendItem={onClick}
         activeLegend={activeLegend}
@@ -398,67 +406,80 @@ const OverviewChartTooltip = ({
   categoryColors,
   valueFormatter,
 }: ChartTooltipProps) => {
-  if (active && payload) {
-    const filteredPayload = payload.filter((item: any) => item.type !== "none")
-
-    if (!active || !payload) return null
-
-    const title = payload[0].payload.title
-    const evolution = payload[0].payload.evolution
-    if (!title) return null
-
-    return (
-      <div
-        className={cx(
-          // base
-          "rounded-md border text-sm shadow-md",
-          // border color
-          "border-gray-200 dark:border-gray-800",
-          // background color
-          "bg-white dark:bg-gray-950",
-        )}
-      >
-        <div className="flex items-start justify-between gap-2 border-b border-inherit p-2">
-          <p
-            className={cx(
-              // base
-              "font-medium",
-              // text color
-              "text-gray-900 dark:text-gray-50",
-            )}
-          >
-            {title}
-          </p>
-          {evolution !== undefined && (
-            <Badge variant={getBadgeType(evolution)}>
-              {percentageFormatter(evolution)}
-            </Badge>
-          )}
-        </div>
-        <div className={cx("space-y-1 p-2")}>
-          {filteredPayload.map((payload: any, index: number) => {
-            const payloadData = payload.payload
-            return (
-              <ChartTooltipRow
-                key={`id-${index}`}
-                value={valueFormatter(payload.value)}
-                name={
-                  index === 0
-                    ? payloadData.formattedDate
-                    : payloadData.previousFormattedDate
-                }
-                color={getColorClassName(
-                  categoryColors.get(payload.name) as AvailableChartColorsKeys,
-                  "bg",
-                )}
-              />
-            )
-          })}
-        </div>
-      </div>
-    )
+  if (!active || !payload || payload.length === 0) {
+    return null
   }
-  return null
+
+  const filteredPayload = payload.filter((item: any) => item.type !== "none")
+
+  if (filteredPayload.length === 0) {
+    return null
+  }
+
+  const firstPayload = filteredPayload[0]
+  const payloadData = firstPayload?.payload
+
+  if (!payloadData) {
+    return null
+  }
+
+  const title = payloadData.title
+  const evolution = payloadData.evolution
+
+  if (!title) {
+    return null
+  }
+
+  return (
+    <div
+      className={cx(
+        // base
+        "rounded-md border text-sm shadow-md",
+        // border color
+        "border-gray-200 dark:border-gray-800",
+        // background color
+        "bg-white dark:bg-gray-950",
+      )}
+    >
+      <div className="flex items-start justify-between gap-2 border-b border-inherit p-2">
+        <p
+          className={cx(
+            // base
+            "font-medium",
+            // text color
+            "text-gray-900 dark:text-gray-50",
+          )}
+        >
+          {title}
+        </p>
+        {evolution !== undefined && (
+          <Badge variant={getBadgeType(evolution)}>
+            {percentageFormatter(evolution)}
+          </Badge>
+        )}
+      </div>
+      <div className={cx("space-y-1 p-2")}>
+        {filteredPayload.map((item: any, index: number) => {
+          const itemPayloadData = item.payload
+          return (
+            <ChartTooltipRow
+              key={`id-${index}`}
+              value={valueFormatter(item.value)}
+              name={
+                index === 0
+                  ? itemPayloadData?.formattedDate
+                  : itemPayloadData?.previousFormattedDate
+              }
+              color={getColorClassName(
+                categoryColors.get(item.name) as AvailableChartColorsKeys,
+                "bg",
+              )}
+            />
+          )
+        })}
+      </div>
+    </div>
+  )
 }
 
 //#region LineChart
@@ -600,10 +621,10 @@ const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
             onClick={
               hasOnValueChange && (activeLegend || activeDot)
                 ? () => {
-                    setActiveDot(undefined)
-                    setActiveLegend(undefined)
-                    onValueChange?.(null)
-                  }
+                  setActiveDot(undefined)
+                  setActiveLegend(undefined)
+                  onValueChange?.(null)
+                }
                 : undefined
             }
             margin={{
@@ -719,7 +740,7 @@ const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
                     activeLegend,
                     hasOnValueChange
                       ? (clickedLegendItem: string) =>
-                          onCategoryClick(clickedLegendItem)
+                        onCategoryClick(clickedLegendItem)
                       : undefined,
                     enableLegendSlider,
                   )
@@ -835,26 +856,26 @@ const LineChart = React.forwardRef<HTMLDivElement, LineChartProps>(
             {/* hidden lines to increase clickable target area */}
             {onValueChange
               ? categories.map((category) => (
-                  <Line
-                    className={cx("cursor-pointer")}
-                    strokeOpacity={0}
-                    key={category}
-                    name={category}
-                    type="linear"
-                    dataKey={category}
-                    stroke="transparent"
-                    fill="transparent"
-                    legendType="none"
-                    tooltipType="none"
-                    strokeWidth={12}
-                    connectNulls={connectNulls}
-                    onClick={(props: any, event) => {
-                      event.stopPropagation()
-                      const { name } = props
-                      onCategoryClick(name)
-                    }}
-                  />
-                ))
+                <Line
+                  className={cx("cursor-pointer")}
+                  strokeOpacity={0}
+                  key={category}
+                  name={category}
+                  type="linear"
+                  dataKey={category}
+                  stroke="transparent"
+                  fill="transparent"
+                  legendType="none"
+                  tooltipType="none"
+                  strokeWidth={12}
+                  connectNulls={connectNulls}
+                  onClick={(props: any, event) => {
+                    event.stopPropagation()
+                    const { name } = props
+                    onCategoryClick(name)
+                  }}
+                />
+              ))
               : null}
           </RechartsLineChart>
         </ResponsiveContainer>
