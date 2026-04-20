@@ -2,7 +2,7 @@ import { PeriodValue } from "@/app/(main)/overview/page"
 import { Badge } from "@/components/Badge"
 import { LineChart } from "@/components/LineChart"
 import { overviews } from "@/data/overview-data"
-import { OverviewData } from "@/data/schema"
+import { OverviewData, ProductLine, Region } from "@/data/schema"
 import { cx, formatters, percentageFormatter } from "@/lib/utils"
 import {
   eachDayOfInterval,
@@ -17,6 +17,8 @@ export type CardProps = {
   title: keyof OverviewData
   type: "currency" | "unit"
   selectedDates: DateRange | undefined
+  selectedRegions: Region[]
+  selectedProductLines: ProductLine[]
   selectedPeriod: PeriodValue
   isThumbnail?: boolean
 }
@@ -39,10 +41,28 @@ export const getBadgeType = (value: number) => {
   }
 }
 
+function aggregateDataByDate(
+  data: OverviewData[],
+  title: keyof OverviewData,
+): Map<string, number> {
+  const aggregated = new Map<string, number>()
+
+  data.forEach((item) => {
+    const dateKey = item.date
+    const currentValue = aggregated.get(dateKey) || 0
+    const itemValue = (item[title] as number) || 0
+    aggregated.set(dateKey, currentValue + itemValue)
+  })
+
+  return aggregated
+}
+
 export function ChartCard({
   title,
   type,
   selectedDates,
+  selectedRegions,
+  selectedProductLines,
   selectedPeriod,
   isThumbnail,
 }: CardProps) {
@@ -65,7 +85,19 @@ export function ChartCard({
   const data = overviews
     .filter((overview) => {
       if (selectedDatesInterval) {
-        return isWithinInterval(overview.date, selectedDatesInterval)
+        if (!isWithinInterval(overview.date, selectedDatesInterval)) {
+          return false
+        }
+      }
+      if (selectedRegions.length > 0) {
+        if (!selectedRegions.includes(overview.region)) {
+          return false
+        }
+      }
+      if (selectedProductLines.length > 0) {
+        if (!selectedProductLines.includes(overview.productLine)) {
+          return false
+        }
       }
       return true
     })
@@ -74,32 +106,63 @@ export function ChartCard({
   const prevData = overviews
     .filter((overview) => {
       if (prevDatesInterval) {
-        return isWithinInterval(overview.date, prevDatesInterval)
+        if (!isWithinInterval(overview.date, prevDatesInterval)) {
+          return false
+        }
+      } else {
+        return false
       }
-      return false
+      if (selectedRegions.length > 0) {
+        if (!selectedRegions.includes(overview.region)) {
+          return false
+        }
+      }
+      if (selectedProductLines.length > 0) {
+        if (!selectedProductLines.includes(overview.productLine)) {
+          return false
+        }
+      }
+      return true
     })
     .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
 
+  const aggregatedData = aggregateDataByDate(data, title)
+  const aggregatedPrevData = aggregateDataByDate(prevData, title)
+
   const chartData = allDatesInInterval
-    ?.map((date, index) => {
-      const overview = data[index]
-      const prevOverview = prevData[index]
-      const value = (overview?.[title] as number) || null
-      const previousValue = (prevOverview?.[title] as number) || null
+    ?.map((date) => {
+      const dateKey = date.toISOString().split("T")[0] + "T00:00:00"
+      const prevDate = prevDates?.from
+        ? new Date(
+            date.getTime() -
+              (selectedDates?.from?.getTime() || 0) +
+              (prevDates?.from?.getTime() || 0),
+          )
+        : null
+      const prevDateKey = prevDate
+        ? prevDate.toISOString().split("T")[0] + "T00:00:00"
+        : null
+
+      const value = aggregatedData.get(dateKey) || 0
+      const previousValue = prevDateKey
+        ? aggregatedPrevData.get(prevDateKey) || 0
+        : 0
 
       return {
         title,
         date: date,
         formattedDate: formatDate(date, "dd/MM/yyyy"),
-        value,
-        previousDate: prevOverview?.date,
-        previousFormattedDate: prevOverview
-          ? formatDate(prevOverview.date, "dd/MM/yyyy")
+        value: value > 0 ? value : null,
+        previousDate: prevDate,
+        previousFormattedDate: prevDate
+          ? formatDate(prevDate, "dd/MM/yyyy")
           : null,
         previousValue:
-          selectedPeriod !== "no-comparison" ? previousValue : null,
+          selectedPeriod !== "no-comparison" && previousValue > 0
+            ? previousValue
+            : null,
         evolution:
-          selectedPeriod !== "no-comparison" && value && previousValue
+          selectedPeriod !== "no-comparison" && value > 0 && previousValue > 0
             ? (value - previousValue) / previousValue
             : undefined,
       }
@@ -113,7 +176,7 @@ export function ChartCard({
   const previousValue =
     chartData?.reduce((acc, item) => acc + (item.previousValue || 0), 0) || 0
   const evolution =
-    selectedPeriod !== "no-comparison"
+    selectedPeriod !== "no-comparison" && previousValue > 0
       ? (value - previousValue) / previousValue
       : 0
 
@@ -124,7 +187,7 @@ export function ChartCard({
           <dt className="font-bold text-gray-900 sm:text-sm dark:text-gray-50">
             {title}
           </dt>
-          {selectedPeriod !== "no-comparison" && (
+          {selectedPeriod !== "no-comparison" && previousValue > 0 && (
             <Badge variant={getBadgeType(evolution)}>
               {percentageFormatter(evolution)}
             </Badge>
@@ -135,7 +198,7 @@ export function ChartCard({
         <dd className="text-xl text-gray-900 dark:text-gray-50">
           {formatter(value)}
         </dd>
-        {selectedPeriod !== "no-comparison" && (
+        {selectedPeriod !== "no-comparison" && previousValue > 0 && (
           <dd className="text-sm text-gray-500">
             from {formatter(previousValue)}
           </dd>
