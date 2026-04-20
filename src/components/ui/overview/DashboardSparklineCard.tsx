@@ -19,7 +19,7 @@ export function SparklineCard({
   value,
   change,
   sparklineData,
-  valueDescription = "本月新用户",
+  valueDescription = "new users this month",
   ctaDescription,
   ctaText,
   ctaLink,
@@ -34,7 +34,7 @@ export function SparklineCard({
 
   return (
     <div className="flex flex-col justify-between">
-      <div>
+      <div className="flex flex-col">
         <div className="flex items-center gap-2">
           <dt className="font-bold text-gray-900 sm:text-sm dark:text-gray-50">
             {title}
@@ -49,9 +49,9 @@ export function SparklineCard({
           </span>
           <span className="text-sm text-gray-500">{valueDescription}</span>
         </dd>
-        <div className="mt-4">
+        <div className="mt-4 flex-1">
           <LineChart
-            className="h-16"
+            className="h-28"
             data={chartData}
             index="formattedDate"
             colors={["indigo"]}
