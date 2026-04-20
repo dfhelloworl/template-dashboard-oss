@@ -42,6 +42,40 @@ function parseProductLines(params: URLSearchParams): ProductLine[] {
     )
 }
 
+function filtersToURL(
+    filters: FilterState,
+    searchParams: URLSearchParams,
+): string | null {
+    const params = new URLSearchParams()
+
+    if (filters.dateRange?.from) {
+        params.set("from", format(filters.dateRange.from, "yyyy-MM-dd"))
+    }
+    if (filters.dateRange?.to) {
+        params.set("to", format(filters.dateRange.to, "yyyy-MM-dd"))
+    }
+
+    if (filters.regions.length > 0 && filters.regions.length < REGIONS.length) {
+        params.set("regions", filters.regions.join(","))
+    }
+
+    if (
+        filters.productLines.length > 0 &&
+        filters.productLines.length < PRODUCT_LINES.length
+    ) {
+        params.set("productLines", filters.productLines.join(","))
+    }
+
+    const newQueryString = params.toString()
+    const currentQueryString = searchParams.toString()
+
+    if (newQueryString === currentQueryString) {
+        return null
+    }
+
+    return newQueryString ? `?${newQueryString}` : window.location.pathname
+}
+
 export function useDashboardFilters(): {
     filters: FilterState
     setDateRange: (range: DateRange | undefined) => void
@@ -59,44 +93,54 @@ export function useDashboardFilters(): {
         productLines: parseProductLines(searchParams),
     }))
 
-    const updateURL = React.useCallback(
-        (newFilters: FilterState) => {
-            const params = new URLSearchParams()
+    const isUpdatingFromURL = React.useRef(false)
 
-            if (newFilters.dateRange?.from) {
-                params.set("from", format(newFilters.dateRange.from, "yyyy-MM-dd"))
-            }
-            if (newFilters.dateRange?.to) {
-                params.set("to", format(newFilters.dateRange.to, "yyyy-MM-dd"))
-            }
+    React.useEffect(() => {
+        if (isUpdatingFromURL.current) {
+            return
+        }
 
-            if (newFilters.regions.length > 0 && newFilters.regions.length < REGIONS.length) {
-                params.set("regions", newFilters.regions.join(","))
-            }
+        const newFilters: FilterState = {
+            dateRange: parseDateRange(searchParams),
+            regions: parseRegions(searchParams),
+            productLines: parseProductLines(searchParams),
+        }
 
-            if (
-                newFilters.productLines.length > 0 &&
-                newFilters.productLines.length < PRODUCT_LINES.length
-            ) {
-                params.set("productLines", newFilters.productLines.join(","))
-            }
+        const dateRangeChanged =
+            JSON.stringify(newFilters.dateRange) !==
+            JSON.stringify(filters.dateRange)
+        const regionsChanged =
+            JSON.stringify(newFilters.regions) !==
+            JSON.stringify(filters.regions)
+        const productLinesChanged =
+            JSON.stringify(newFilters.productLines) !==
+            JSON.stringify(filters.productLines)
 
-            const queryString = params.toString()
-            const url = queryString ? `?${queryString}` : window.location.pathname
+        if (dateRangeChanged || regionsChanged || productLinesChanged) {
+            isUpdatingFromURL.current = true
+            setFilters(newFilters)
+            setTimeout(() => {
+                isUpdatingFromURL.current = false
+            }, 0)
+        }
+    }, [searchParams])
+
+    React.useEffect(() => {
+        if (isUpdatingFromURL.current) {
+            return
+        }
+
+        const url = filtersToURL(filters, searchParams)
+        if (url) {
             router.replace(url, { scroll: false })
-        },
-        [router],
-    )
+        }
+    }, [filters])
 
     const setDateRange = React.useCallback(
         (range: DateRange | undefined) => {
-            setFilters((prev) => {
-                const newFilters = { ...prev, dateRange: range }
-                updateURL(newFilters)
-                return newFilters
-            })
+            setFilters((prev) => ({ ...prev, dateRange: range }))
         },
-        [updateURL],
+        [],
     )
 
     const toggleRegion = React.useCallback(
@@ -106,12 +150,10 @@ export function useDashboardFilters(): {
                     ? prev.regions.filter((r) => r !== region)
                     : [...prev.regions, region]
 
-                const newFilters = { ...prev, regions: newRegions }
-                updateURL(newFilters)
-                return newFilters
+                return { ...prev, regions: newRegions }
             })
         },
-        [updateURL],
+        [],
     )
 
     const toggleProductLine = React.useCallback(
@@ -121,34 +163,24 @@ export function useDashboardFilters(): {
                     ? prev.productLines.filter((p) => p !== productLine)
                     : [...prev.productLines, productLine]
 
-                const newFilters = { ...prev, productLines: newProductLines }
-                updateURL(newFilters)
-                return newFilters
+                return { ...prev, productLines: newProductLines }
             })
         },
-        [updateURL],
+        [],
     )
 
     const setRegions = React.useCallback(
         (regions: Region[]) => {
-            setFilters((prev) => {
-                const newFilters = { ...prev, regions }
-                updateURL(newFilters)
-                return newFilters
-            })
+            setFilters((prev) => ({ ...prev, regions }))
         },
-        [updateURL],
+        [],
     )
 
     const setProductLines = React.useCallback(
         (productLines: ProductLine[]) => {
-            setFilters((prev) => {
-                const newFilters = { ...prev, productLines }
-                updateURL(newFilters)
-                return newFilters
-            })
+            setFilters((prev) => ({ ...prev, productLines }))
         },
-        [updateURL],
+        [],
     )
 
     return {
